@@ -15,6 +15,8 @@ const {
   parseArrayValue,
   parseAllowedOrigins,
   coolifyAllowedOrigins,
+  AIMLAPI_PRIMARY_MODEL,
+  aimlapiProvider,
   MINIMAX_PRIMARY_MODEL,
   minimaxBaseUrl,
   minimaxModels,
@@ -251,6 +253,15 @@ if (process.env.VENICE_API_KEY) {
   removeProvider("venice", "Venice AI", "VENICE_API_KEY");
 }
 
+// AI/ML API (OpenAI-compatible, fixed base URL https://api.aimlapi.com/v1)
+if (process.env.AIMLAPI_API_KEY) {
+  console.log("[configure] configuring AI/ML API provider");
+  ensure(config, "models", "providers");
+  config.models.providers.aimlapi = aimlapiProvider(process.env.AIMLAPI_API_KEY);
+} else {
+  removeProvider("aimlapi", "AI/ML API", "AIMLAPI_API_KEY");
+}
+
 // MiniMax (Anthropic-compatible)
 // Chat base URL: MINIMAX_BASE_URL (global https://api.minimax.io/anthropic,
 // China https://api.minimaxi.com/anthropic). Image generation and TTS follow
@@ -417,6 +428,7 @@ const primaryCandidates = [
   [process.env.ANTHROPIC_API_KEY,      "anthropic/claude-opus-4-5-20251101"],
   [process.env.OPENAI_API_KEY,         "openai/gpt-5.2"],
   [process.env.OPENROUTER_API_KEY,     "openrouter/anthropic/claude-opus-4-5"],
+  [process.env.AIMLAPI_API_KEY,        AIMLAPI_PRIMARY_MODEL],
   [process.env.GEMINI_API_KEY,         "google/gemini-3-pro"],
   [process.env.DEEPSEEK_API_KEY,       "deepseek/deepseek-v4-pro"],
   [opencodeKey,                        "opencode/claude-opus-4-5"],
@@ -869,6 +881,7 @@ const hasProvider =
   !!ollamaUrl ||
   // Custom proxy providers also need env var keys
   !!process.env.VENICE_API_KEY || !!process.env.MINIMAX_API_KEY ||
+  !!process.env.AIMLAPI_API_KEY ||
   !!process.env.MOONSHOT_API_KEY || !!process.env.KIMI_API_KEY ||
   !!process.env.SYNTHETIC_API_KEY || !!process.env.XIAOMI_API_KEY ||
   openAICompatible.action === "apply";
@@ -880,6 +893,7 @@ if (!hasProvider) {
   console.error("[configure]   DEEPSEEK_API_KEY, XAI_API_KEY, GROQ_API_KEY, MISTRAL_API_KEY, CEREBRAS_API_KEY, ZAI_API_KEY,");
   console.error("[configure]   AI_GATEWAY_API_KEY, OPENCODE_API_KEY, COPILOT_GITHUB_TOKEN, VENICE_API_KEY,");
   console.error("[configure]   MOONSHOT_API_KEY, KIMI_API_KEY, MINIMAX_API_KEY, SYNTHETIC_API_KEY, XIAOMI_API_KEY,");
+  console.error("[configure]   AIMLAPI_API_KEY,");
   console.error("[configure]   AWS_ACCESS_KEY_ID+AWS_SECRET_ACCESS_KEY (Bedrock), OLLAMA_BASE_URL (local),");
   console.error("[configure]   or OPENAI_COMPATIBLE_BASE_URL+OPENAI_COMPATIBLE_MODEL (OpenAI-compatible; API key optional)");
   process.exit(1);

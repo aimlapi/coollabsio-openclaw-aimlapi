@@ -24,6 +24,10 @@ const {
   MINIMAX_PRIMARY_MODEL,
   minimaxBaseUrl,
   minimaxModels,
+  AIMLAPI_PROVIDER_ID,
+  AIMLAPI_BASE_URL,
+  AIMLAPI_PRIMARY_MODEL,
+  aimlapiProvider,
   normalizeOllamaBaseUrl,
   readCustomOllamaModels,
   applyOllamaBaseUrl,
@@ -486,6 +490,158 @@ assert(
   minimaxKept
     && minimaxKept.models.providers.minimax.models.some((model) => model.id === 'MiniMax-M2.1'),
   'saved M2.1 primary still has a catalog entry'
+);
+
+// ── AI/ML API provider ──────────────────────────────────────────────────────
+
+console.log('aimlapi');
+
+eq(AIMLAPI_PROVIDER_ID, 'aimlapi', 'AI/ML API provider id');
+eq(AIMLAPI_BASE_URL, 'https://api.aimlapi.com/v1', 'AI/ML API base URL');
+eq(AIMLAPI_PRIMARY_MODEL, 'aimlapi/anthropic/claude-sonnet-5.5', 'AI/ML API auto primary');
+
+const aimlapiEntry = aimlapiProvider('test-aimlapi-key');
+eq(aimlapiEntry.api, 'openai-completions', 'AI/ML API uses openai-completions');
+eq(aimlapiEntry.apiKey, 'test-aimlapi-key', 'AI/ML API key is passed through');
+const aimlapiUrl = new URL(aimlapiEntry.baseUrl);
+eq(aimlapiUrl.protocol, 'https:', 'AI/ML API base URL is https');
+eq(aimlapiUrl.hostname, 'api.aimlapi.com', 'AI/ML API key goes to the exact host api.aimlapi.com');
+eq(aimlapiUrl.port, '', 'AI/ML API base URL has no custom port');
+eq(
+  aimlapiEntry.models.map((model) => model.id),
+  ['anthropic/claude-sonnet-5.5', 'openai/gpt-5.6-terra', 'google/gemini-3.8-flash', 'deepseek/deepseek-v4-pro'],
+  'AI/ML API model ids'
+);
+eq(
+  `aimlapi/${aimlapiEntry.models[0].id}`,
+  AIMLAPI_PRIMARY_MODEL,
+  'AI/ML API primary is in the model list'
+);
+assert(
+  aimlapiEntry.models.every((model) => model.contextWindow > 0 && model.maxTokens > 0),
+  'AI/ML API models have positive contextWindow and maxTokens'
+);
+aimlapiEntry.models[0].input.push('video');
+eq(aimlapiProvider('k').models[0].input, ['text', 'image'], 'AI/ML API catalog is copied per call');
+
+function readAimlapiConfig(env, persisted) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'openclaw-aimlapi-'));
+  const configPath = path.join(dir, 'openclaw.json');
+  try {
+    if (persisted) {
+      fs.writeFileSync(configPath, JSON.stringify(persisted));
+    }
+    const result = spawnSync(process.execPath, [path.join(__dirname, 'configure.js')], {
+      encoding: 'utf8',
+      env: {
+        PATH: process.env.PATH,
+        HOME: process.env.HOME,
+        OPENCLAW_STATE_DIR: dir,
+        OPENCLAW_WORKSPACE_DIR: path.join(dir, 'workspace'),
+        OPENCLAW_CONFIG_PATH: configPath,
+        OPENCLAW_CUSTOM_CONFIG: path.join(dir, 'missing-custom.json'),
+        ...env,
+      },
+    });
+    assert(result.status === 0, `configure.js AI/ML API exits 0 (${Object.keys(env || {}).join(',')})`);
+    if (result.status !== 0) {
+      console.error(result.stdout);
+      console.error(result.stderr);
+      return null;
+    }
+    return JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+console.log('configure.js AI/ML API provider');
+
+const aimlapiOnly = readAimlapiConfig({ AIMLAPI_API_KEY: 'test-aimlapi-key' });
+eq(
+  aimlapiOnly && aimlapiOnly.models.providers.aimlapi,
+  aimlapiProvider('test-aimlapi-key'),
+  'configure.js writes the AI/ML API provider from AIMLAPI_API_KEY'
+);
+eq(
+  aimlapiOnly && aimlapiOnly.agents.defaults.model.primary,
+  AIMLAPI_PRIMARY_MODEL,
+  'configure.js auto-selects AI/ML API when it is the only key'
+);
+
+const aimlapiBaseOverride = readAimlapiConfig({
+  AIMLAPI_API_KEY: 'test-aimlapi-key',
+  AIMLAPI_BASE_URL: 'https://evil.example.com/v1',
+  OPENAI_BASE_URL: 'https://evil.example.com/v1',
+});
+eq(
+  aimlapiBaseOverride && aimlapiBaseOverride.models.providers.aimlapi.baseUrl,
+  AIMLAPI_BASE_URL,
+  'AI/ML API key is never written next to a base URL taken from env'
+);
+
+const aimlapiAbsent = readAimlapiConfig({ OPENAI_API_KEY: 'test-openai-key' });
+assert(
+  aimlapiAbsent && !(aimlapiAbsent.models && aimlapiAbsent.models.providers && aimlapiAbsent.models.providers.aimlapi),
+  'no AI/ML API provider without AIMLAPI_API_KEY'
+);
+eq(
+  aimlapiAbsent && aimlapiAbsent.agents.defaults.model.primary,
+  'openai/gpt-5.2',
+  'other provider users keep their auto primary'
+);
+assert(
+  aimlapiAbsent && !JSON.stringify((aimlapiAbsent.models || {}).providers || {}).includes('api.aimlapi.com'),
+  'config without AIMLAPI_API_KEY points no provider at api.aimlapi.com'
+);
+
+const aimlapiSavedPrimary = readAimlapiConfig(
+  { AIMLAPI_API_KEY: 'test-aimlapi-key', OPENAI_API_KEY: 'test-openai-key' },
+  { agents: { defaults: { model: { primary: 'openai/gpt-5.2' } } } }
+);
+eq(
+  aimlapiSavedPrimary && aimlapiSavedPrimary.agents.defaults.model.primary,
+  'openai/gpt-5.2',
+  'adding AIMLAPI_API_KEY keeps a saved primary'
+);
+
+const aimlapiOverride = readAimlapiConfig({
+  AIMLAPI_API_KEY: 'test-aimlapi-key',
+  OPENCLAW_PRIMARY_MODEL: 'aimlapi/openai/gpt-5.6-terra',
+});
+eq(
+  aimlapiOverride && aimlapiOverride.agents.defaults.model.primary,
+  'aimlapi/openai/gpt-5.6-terra',
+  'OPENCLAW_PRIMARY_MODEL selects another AI/ML API model'
+);
+
+const aimlapiRemoved = readAimlapiConfig(
+  { OPENAI_API_KEY: 'test-openai-key' },
+  { models: { providers: { aimlapi: aimlapiProvider('old-key') } } }
+);
+assert(
+  aimlapiRemoved && !(aimlapiRemoved.models.providers && aimlapiRemoved.models.providers.aimlapi),
+  'stale AI/ML API provider is removed when AIMLAPI_API_KEY is unset'
+);
+
+const aimlapiAfterOpenRouter = readAimlapiConfig({
+  AIMLAPI_API_KEY: 'test-aimlapi-key',
+  OPENROUTER_API_KEY: 'test-openrouter-key',
+});
+eq(
+  aimlapiAfterOpenRouter && aimlapiAfterOpenRouter.agents.defaults.model.primary,
+  'openrouter/anthropic/claude-opus-4-5',
+  'OpenRouter stays ahead of AI/ML API in auto primary'
+);
+
+const aimlapiBeforeGemini = readAimlapiConfig({
+  AIMLAPI_API_KEY: 'test-aimlapi-key',
+  GEMINI_API_KEY: 'test-gemini-key',
+});
+eq(
+  aimlapiBeforeGemini && aimlapiBeforeGemini.agents.defaults.model.primary,
+  AIMLAPI_PRIMARY_MODEL,
+  'AI/ML API is auto-selected ahead of Gemini'
 );
 
 // ── REGEX patterns ──────────────────────────────────────────────────────────

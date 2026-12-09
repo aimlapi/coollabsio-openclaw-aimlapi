@@ -570,6 +570,75 @@ function reconcileStaleOllamaPrimary(config, primary) {
   return `ollama/${ids[0]}`;
 }
 
+// ── AI/ML API provider catalog ──────────────────────────────────────────────
+//
+// OpenAI-compatible endpoint: https://api.aimlapi.com/v1 (chat/completions,
+// Authorization: Bearer <AIMLAPI_API_KEY>). The base URL is fixed on purpose:
+// there is no env override, so the key is only written next to that host.
+//
+// Ids, context windows and output limits come from the public catalog
+// (GET https://api.aimlapi.com/v1/models?include=all, type
+// openai/chat-completions). Every entry supports tools and streaming.
+// The first entry is the auto-selected primary.
+
+const AIMLAPI_PROVIDER_ID = 'aimlapi';
+const AIMLAPI_BASE_URL = 'https://api.aimlapi.com/v1';
+
+const AIMLAPI_MODEL_CATALOG = [
+  {
+    id: 'anthropic/claude-sonnet-5.5',
+    name: 'Claude Sonnet 5.5 (AI/ML API)',
+    reasoning: true,
+    input: ['text', 'image'],
+    contextWindow: 1000000,
+    maxTokens: 128000,
+  },
+  {
+    id: 'openai/gpt-5.6-terra',
+    name: 'GPT-5.6 Terra (AI/ML API)',
+    reasoning: true,
+    input: ['text', 'image'],
+    contextWindow: 1050000,
+    maxTokens: 128000,
+  },
+  {
+    id: 'google/gemini-3.8-flash',
+    name: 'Gemini 3.8 Flash (AI/ML API)',
+    reasoning: true,
+    input: ['text', 'image'],
+    contextWindow: 1048576,
+    maxTokens: 65536,
+  },
+  {
+    id: 'deepseek/deepseek-v4-pro',
+    name: 'DeepSeek V4 Pro (AI/ML API)',
+    reasoning: true,
+    input: ['text'],
+    contextWindow: 1000000,
+    maxTokens: 384000,
+  },
+];
+
+const AIMLAPI_PRIMARY_MODEL = `${AIMLAPI_PROVIDER_ID}/${AIMLAPI_MODEL_CATALOG[0].id}`;
+
+/**
+ * Fresh AI/ML API provider entry for models.providers.aimlapi.
+ * Each call returns new objects so a config write cannot mutate the catalog.
+ * @param {string} apiKey - AIMLAPI_API_KEY
+ * @returns {object}
+ */
+function aimlapiProvider(apiKey) {
+  return {
+    api: 'openai-completions',
+    apiKey,
+    baseUrl: AIMLAPI_BASE_URL,
+    models: AIMLAPI_MODEL_CATALOG.map((model) => ({
+      ...model,
+      input: model.input.slice(),
+    })),
+  };
+}
+
 // ── MiniMax provider catalog ────────────────────────────────────────────────
 //
 // Anthropic-compatible chat endpoints (platform.minimax.io text-anthropic API):
@@ -925,6 +994,10 @@ module.exports = {
   normalizeCoolifyOrigin,
   normalizeCoolifyOrigins,
   coolifyAllowedOrigins,
+  AIMLAPI_PROVIDER_ID,
+  AIMLAPI_BASE_URL,
+  AIMLAPI_PRIMARY_MODEL,
+  aimlapiProvider,
   MINIMAX_GLOBAL_BASE_URL,
   MINIMAX_CN_BASE_URL,
   MINIMAX_PRIMARY_MODEL,
