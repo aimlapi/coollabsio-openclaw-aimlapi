@@ -630,8 +630,19 @@ const aimlapiAfterOpenRouter = readAimlapiConfig({
 });
 eq(
   aimlapiAfterOpenRouter && aimlapiAfterOpenRouter.agents.defaults.model.primary,
-  'openrouter/anthropic/claude-opus-4-5',
-  'OpenRouter stays ahead of AI/ML API in auto primary'
+  AIMLAPI_PRIMARY_MODEL,
+  'AI/ML API is auto-selected ahead of OpenRouter'
+);
+
+const aimlapiFirst = readAimlapiConfig({
+  AIMLAPI_API_KEY: 'test-aimlapi-key',
+  ANTHROPIC_API_KEY: 'test-anthropic-key',
+  OPENAI_API_KEY: 'test-openai-key',
+});
+eq(
+  aimlapiFirst && aimlapiFirst.agents.defaults.model.primary,
+  AIMLAPI_PRIMARY_MODEL,
+  'AI/ML API is the first auto primary candidate'
 );
 
 const aimlapiBeforeGemini = readAimlapiConfig({

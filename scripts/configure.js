@@ -425,10 +425,10 @@ if (openAICompatible.action === "apply") {
 // ── Primary model selection (first available provider wins) ─────────────────
 const ollamaPrimary = ollamaPrimaryModel(config);
 const primaryCandidates = [
+  [process.env.AIMLAPI_API_KEY,        AIMLAPI_PRIMARY_MODEL],
   [process.env.ANTHROPIC_API_KEY,      "anthropic/claude-opus-4-5-20251101"],
   [process.env.OPENAI_API_KEY,         "openai/gpt-5.2"],
   [process.env.OPENROUTER_API_KEY,     "openrouter/anthropic/claude-opus-4-5"],
-  [process.env.AIMLAPI_API_KEY,        AIMLAPI_PRIMARY_MODEL],
   [process.env.GEMINI_API_KEY,         "google/gemini-3-pro"],
   [process.env.DEEPSEEK_API_KEY,       "deepseek/deepseek-v4-pro"],
   [opencodeKey,                        "opencode/claude-opus-4-5"],
